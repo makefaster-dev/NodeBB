@@ -106,59 +106,10 @@ Tags.parse = async (req, data, meta, link) => {
 	if (isAPI) {
 		const whitelist = ['canonical', 'alternate', 'up'];
 		link = link.filter(link => whitelist.some(val => val === link.rel));
-	} else {
-		await Promise.all(link.map(inlineSmallStylesheet));
 	}
 
 	return { meta, link };
 };
-
-// Stylesheets at or below this size cost more as a render-blocking round
-// trip than as bytes in the document, so they are inlined as data URIs.
-const INLINE_STYLESHEET_MAX_BYTES = 4096;
-const inlineStylesheetCache = new Map();
-
-async function inlineSmallStylesheet(tag) {
-	if (!tag || typeof tag.rel !== 'string' || !tag.rel.split(' ').includes('stylesheet') || typeof tag.href !== 'string') {
-		return;
-	}
-	// Same-site absolute URLs are still local files
-	const href = tag.href.startsWith(`${url}/`) ? tag.href.slice(url.length) : tag.href;
-	if (!href.startsWith(`${relative_path}/assets/`)) {
-		return;
-	}
-	const fs = require('fs');
-	const path = require('path');
-	const pathname = href.slice(`${relative_path}/assets/`.length).split('?')[0];
-	const roots = [
-		path.join(__dirname, '../../build/public'),
-		path.join(__dirname, '../../public'),
-	];
-	for (const root of roots) {
-		const filePath = path.join(root, decodeURIComponent(pathname));
-		if (!filePath.startsWith(root)) {
-			return;
-		}
-		let stat;
-		try {
-			// eslint-disable-next-line no-await-in-loop
-			stat = await fs.promises.stat(filePath);
-		} catch (err) {
-			continue;
-		}
-		if (!stat.isFile() || stat.size > INLINE_STYLESHEET_MAX_BYTES) {
-			return;
-		}
-		const cacheKey = `${filePath}|${stat.mtimeMs}`;
-		if (!inlineStylesheetCache.has(cacheKey)) {
-			// eslint-disable-next-line no-await-in-loop
-			const source = await fs.promises.readFile(filePath, 'utf8');
-			inlineStylesheetCache.set(cacheKey, `data:text/css;base64,${Buffer.from(source).toString('base64')}`);
-		}
-		tag.href = inlineStylesheetCache.get(cacheKey);
-		return;
-	}
-}
 
 function addTouchIcons(defaultLinks) {
 	const custom = Meta.config['brand:touchIcon'];
