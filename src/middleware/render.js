@@ -92,6 +92,13 @@ module.exports = function (middleware) {
 					return res.json(options);
 				}
 
+				if (!req.loggedIn) {
+					// A short freshness window lets a returning guest reuse the
+					// document without a round trip; `private` keeps shared
+					// caches from storing the session cookie alongside it.
+					res.set('cache-control', 'private, max-age=60');
+				}
+
 
 				const optionsString = JSON.stringify(options).replace(/<\//g, '<\\/');
 				const headerFooterData = await loadHeaderFooterData(req, res, options);
