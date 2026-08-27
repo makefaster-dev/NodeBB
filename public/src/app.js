@@ -12,8 +12,6 @@ require('timeago');
 const Benchpress = require('benchpressjs');
 
 Benchpress.setGlobal('config', config);
-// Share the object reference so translations that arrive after boot are seen
-window._i18n = window._i18n || {};
 Benchpress.setGlobal('_i18n', window._i18n);
 
 require('./sockets');

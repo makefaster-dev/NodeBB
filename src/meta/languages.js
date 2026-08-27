@@ -152,13 +152,11 @@ exports.build = async function buildLanguages() {
 		await mkdirp(path.dirname(jsonfilePath));
 		const fullJsonStr = JSON.stringify(allLanguages[lang].full);
 		const clientJsonStr = JSON.stringify(allLanguages[lang].client);
-		// Merge instead of assign so the bundle can load in any order relative
-		// to the client entry script, which shares the same object reference.
 		await Promise.all([
 			fs.promises.writeFile(jsonfilePath, fullJsonStr),
-			fs.promises.writeFile(jsFilePath, `window._i18n = Object.assign(window._i18n || {}, ${fullJsonStr})`),
+			fs.promises.writeFile(jsFilePath, `window._i18n = ${fullJsonStr}`),
 			fs.promises.writeFile(clientJsonFilePath, clientJsonStr),
-			fs.promises.writeFile(clientJsFilePath, `window._i18n = Object.assign(window._i18n || {}, ${clientJsonStr})`),
+			fs.promises.writeFile(clientJsFilePath, `window._i18n = ${clientJsonStr}`),
 		]);
 	}
 };
