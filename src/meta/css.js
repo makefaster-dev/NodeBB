@@ -39,6 +39,7 @@ const buildImports = {
 			'@import "mixins";',
 			'@import "fontawesome/loader";',
 			getFontawesomeStyle(),
+			'@import "fontawesome/scss/split-faces";',
 			'@import "@adactive/bootstrap-tagsinput/src/bootstrap-tagsinput";',
 			'@import "generics";',
 			'@import "responsive-utilities";',
@@ -133,6 +134,7 @@ function boostrapImport(themeData) {
 
 		'@import "fontawesome/loader";',
 		getFontawesomeStyle(),
+		'@import "fontawesome/scss/split-faces";',
 
 		'@import "mixins";', // core mixins
 		'@import "generics";',
@@ -176,6 +178,16 @@ async function copyFontAwesomeFiles() {
 		}
 	}
 	await Promise.all(copyOperations);
+
+	// Split the icon fonts into unicode-range chunks so pages only download
+	// the glyph ranges they actually paint (see src/meta/fontawesome-split.js)
+	const splitFaces = await require('./fontawesome-split').build(
+		path.join(__dirname, '../../build/public/fontawesome/webfonts')
+	);
+	await fs.promises.writeFile(
+		path.join(__dirname, '../../build/public/fontawesome/scss/_split-faces.scss'),
+		splitFaces
+	);
 }
 
 async function filterMissingFiles(filepaths) {
