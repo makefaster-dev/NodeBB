@@ -27,9 +27,18 @@
     "newbieReputationThreshold": 3,
     "postQueue": 1,
     "postQueueReputationThreshold": 1,
-    "groupsExemptFromPostQueue": ["administrators", "Global Moderators"],
-    "groupsExemptFromNewUserRestrictions": ["administrators", "Global Moderators"],
-    "groupsExemptFromMaintenanceMode": ["administrators", "Global Moderators"],
+    "groupsExemptFromPostQueue": [
+        "administrators",
+        "Global Moderators"
+    ],
+    "groupsExemptFromNewUserRestrictions": [
+        "administrators",
+        "Global Moderators"
+    ],
+    "groupsExemptFromMaintenanceMode": [
+        "administrators",
+        "Global Moderators"
+    ],
     "minimumPostLength": 8,
     "maximumPostLength": 32767,
     "systemTags": "",
@@ -197,7 +206,7 @@
     "showAverageApprovalTime": 1,
     "autoApproveTime": 0,
     "maxUserSessions": 10,
-    "useCompression": 0,
+    "useCompression": 1,
     "updateUrlWithPostIndex": 1,
     "composer:showHelpTab": 1,
     "composer:allowPluginHelp": 1,
