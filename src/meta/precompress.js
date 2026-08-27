@@ -93,7 +93,11 @@ async function compressFile(file) {
  */
 Precompress.build = async function () {
 	const root = path.join(__dirname, '../../build/public');
-	const files = walk(root, []);
+	const files = walk(root, []).filter(file => (
+		// build/public/src is webpack's input tree, not a served asset dir;
+		// sibling files there would pollute webpack's dynamic-import contexts
+		!file.startsWith(path.join(root, 'src') + path.sep)
+	));
 	const concurrency = Math.max(2, os.cpus().length);
 	let index = 0;
 	let done = 0;
