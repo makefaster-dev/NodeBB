@@ -189,6 +189,7 @@ function addCoreRoutes(app, router, middleware, mounts) {
 		statics.unshift({ route: '/assets/uploads', path: nconf.get('upload_path') });
 	}
 
+	app.use(`${relativePath}/assets`, servePrecompressed(path.join(__dirname, '../../build/public')));
 	statics.forEach((obj) => {
 		app.use(relativePath + obj.route, express.static(obj.path, staticOptions));
 	});
@@ -205,6 +206,59 @@ function addCoreRoutes(app, router, middleware, mounts) {
 	app.use(controllers['404'].handle404);
 	app.use(controllers.errors.handleURIErrors);
 	app.use(controllers.errors.handleErrors);
+}
+
+/**
+ * When the build emitted a .br/.gz sibling for a static asset (see
+ * src/meta/precompress.js), rewrite the request to that sibling so the
+ * express.static mount below serves the precompressed bytes with the
+ * original content type. Falls through untouched when no sibling exists
+ * or the client does not accept the encoding.
+ */
+function servePrecompressed(root) {
+	const fs = require('fs');
+	const mime = require('mime').default;
+	const encodings = [
+		{ name: 'br', extension: '.br' },
+		{ name: 'gzip', extension: '.gz' },
+	];
+	const siblingCache = new Map();
+
+	function siblingExists(file) {
+		if (!siblingCache.has(file)) {
+			siblingCache.set(file, fs.existsSync(file));
+		}
+		return siblingCache.get(file);
+	}
+
+	return function (req, res, next) {
+		if (req.method !== 'GET' && req.method !== 'HEAD') {
+			return next();
+		}
+		let pathname;
+		try {
+			pathname = decodeURIComponent(req.path);
+		} catch (err) {
+			return next();
+		}
+		if (!require('../meta/precompress').compressibleExtensions.test(pathname) || pathname.includes('\0')) {
+			return next();
+		}
+		res.setHeader('Vary', 'Accept-Encoding');
+		const file = path.join(root, pathname);
+		if (!file.startsWith(root)) {
+			return next();
+		}
+		for (const encoding of encodings) {
+			if (req.acceptsEncodings(encoding.name) && siblingExists(file + encoding.extension)) {
+				req.url = req.url.replace(req.path, req.path + encoding.extension);
+				res.setHeader('Content-Encoding', encoding.name);
+				res.setHeader('Content-Type', mime.getType(pathname) || 'application/octet-stream');
+				break;
+			}
+		}
+		next();
+	};
 }
 
 function addRemountableRoutes(app, router, middleware, mounts) {

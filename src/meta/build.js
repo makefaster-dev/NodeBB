@@ -193,6 +193,8 @@ exports.build = async function (targets, options) {
 		const startTime = Date.now();
 		await buildTargets(targets, !series, options);
 
+		await require('./precompress').build();
+
 		const totalTime = (Date.now() - startTime) / 1000;
 		await cacheBuster.write();
 		winston.info(`[build] Asset compilation successful. Completed in ${totalTime}sec.`);

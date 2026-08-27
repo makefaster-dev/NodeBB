@@ -39,6 +39,7 @@ const buildImports = {
 			'@import "mixins";',
 			'@import "fontawesome/loader";',
 			getFontawesomeStyle(),
+			'@import "fontawesome/scss/split-faces";',
 			'@import "@adactive/bootstrap-tagsinput/src/bootstrap-tagsinput";',
 			'@import "generics";',
 			'@import "responsive-utilities";',
@@ -133,6 +134,7 @@ function boostrapImport(themeData) {
 
 		'@import "fontawesome/loader";',
 		getFontawesomeStyle(),
+		'@import "fontawesome/scss/split-faces";',
 
 		'@import "mixins";', // core mixins
 		'@import "generics";',
@@ -176,6 +178,16 @@ async function copyFontAwesomeFiles() {
 		}
 	}
 	await Promise.all(copyOperations);
+
+	// Split the icon fonts into unicode-range chunks so pages only download
+	// the glyph ranges they actually paint (see src/meta/fontawesome-split.js)
+	const splitFaces = await require('./fontawesome-split').build(
+		path.join(__dirname, '../../build/public/fontawesome/webfonts')
+	);
+	await fs.promises.writeFile(
+		path.join(__dirname, '../../build/public/fontawesome/scss/_split-faces.scss'),
+		splitFaces
+	);
 }
 
 async function filterMissingFiles(filepaths) {
@@ -366,9 +378,29 @@ CSS.buildBundle = async function (target, fork) {
 	const minify = process.env.NODE_ENV !== 'development';
 	const { ltr, rtl } = await minifier.css.bundle(data.imports, data.paths, minify, fork);
 
+	const ltrParts = extractIconRules(ltr.code);
+	const rtlParts = extractIconRules(rtl.code);
 	await Promise.all([
-		fs.promises.writeFile(path.join(__dirname, '../../build/public', `${target}.css`), ltr.code),
-		fs.promises.writeFile(path.join(__dirname, '../../build/public', `${target}-rtl.css`), rtl.code),
+		fs.promises.writeFile(path.join(__dirname, '../../build/public', `${target}.css`), ltrParts.main),
+		fs.promises.writeFile(path.join(__dirname, '../../build/public', `${target}-rtl.css`), rtlParts.main),
+		fs.promises.writeFile(path.join(__dirname, '../../build/public', `${target}-icons.css`), ltrParts.icons),
+		fs.promises.writeFile(path.join(__dirname, '../../build/public', `${target}-rtl-icons.css`), rtlParts.icons),
 	]);
 	return [ltr.code, rtl.code];
 };
+
+/**
+ * The per-icon class rules (one `--fa` custom-property rule per glyph in the
+ * icon set) are a large share of the stylesheet but are pure enhancement —
+ * the icon font already hides glyphs while it loads. Splitting them into a
+ * separate stylesheet that the client loads once the document is parsed keeps
+ * the icon catalog off the render-blocking critical path.
+ */
+function extractIconRules(code) {
+	if (typeof code !== 'string') {
+		return { main: code, icons: '' };
+	}
+	const iconRule = /\.fa-[a-z0-9-]+\s*\{\s*--fa:\s*"[^"]*";?\s*\}/g;
+	const icons = (code.match(iconRule) || []).join('');
+	return { main: code.replace(iconRule, ''), icons };
+}
